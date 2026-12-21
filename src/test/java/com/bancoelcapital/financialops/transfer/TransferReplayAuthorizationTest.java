@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
@@ -58,6 +59,7 @@ import jakarta.persistence.PersistenceException;
       "spring.jpa.hibernate.ddl-auto=create-drop"
     })
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(com.bancoelcapital.OidcTestSupport.class)
 @Transactional
 class TransferReplayAuthorizationTest {
 
@@ -384,7 +386,7 @@ class TransferReplayAuthorizationTest {
 
   /**
    * Contrato de {@code operationId}: una fila CONFIRMED con una referencia no nula que no existe
-   * tampoco puede presentarse como recuperación exitosa. El replay falla cerrado, no crea efectos
+   * tampoco puede presentarse como recuperaciÃ³n exitosa. El replay falla cerrado, no crea efectos
    * nuevos y el GET mantiene su 404 existente.
    */
   @Test
@@ -417,14 +419,14 @@ class TransferReplayAuthorizationTest {
                         + destinationId
                         + "\",\"amountMinorUnits\":4000,\"currency\":\"DOP\"}")
                 .header("Idempotency-Key", "tra-dangling-op")
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isInternalServerError())
         .andExpect(jsonPath("$.operationId").doesNotExist());
 
     mvc.perform(
             get("/api/v1/transfer-operations/tra-dangling-op")
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isNotFound());
 
     entities.flush();
@@ -578,9 +580,9 @@ class TransferReplayAuthorizationTest {
   }
 
   /**
-   * GET correlacionado sobre una fila sin referencia de operación: la consulta no llega al
-   * repositorio de operaciones con un id nulo (lo que produciría una excepción no controlada),
-   * respeta la autorización vigente sobre la fuente persistida y devuelve el 404 del contrato
+   * GET correlacionado sobre una fila sin referencia de operaciÃ³n: la consulta no llega al
+   * repositorio de operaciones con un id nulo (lo que producirÃ­a una excepciÃ³n no controlada),
+   * respeta la autorizaciÃ³n vigente sobre la fuente persistida y devuelve el 404 del contrato
    * existente a un titular autorizado.
    */
   @Test
@@ -604,13 +606,13 @@ class TransferReplayAuthorizationTest {
     mvc.perform(
             get("/api/v1/transfer-operations/tra-no-op-query")
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isNotFound());
 
     mvc.perform(
             get("/api/v1/transfer-operations/tra-no-op-query")
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", otherActor.subject()))
+                .with(TestActors.as(otherActor.subject())))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
   }
@@ -706,7 +708,7 @@ class TransferReplayAuthorizationTest {
                     + amountMinorUnits
                     + ",\"currency\":\"DOP\"}")
             .header("Idempotency-Key", key)
-            .header("X-Actor-Id", actorHeader));
+            .with(TestActors.as(actorHeader)));
   }
 
   private void assertNoNewTransferEffects() {

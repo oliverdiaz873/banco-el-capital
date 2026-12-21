@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.customers.internal.CustomerCreationCommand;
@@ -58,6 +59,7 @@ import jakarta.persistence.PersistenceContext;
       "spring.jpa.hibernate.ddl-auto=create-drop"
     })
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(com.bancoelcapital.OidcTestSupport.class)
 @Transactional
 class MovementHistoryIntegrationTest {
 
@@ -103,7 +105,7 @@ class MovementHistoryIntegrationTest {
   @Test
   void holderSeesOwnConfirmedDepositWithNoCounterpartyOrAccountId() throws Exception {
     mvc.perform(
-            get("/api/v1/accounts/{id}/movements", sourceId).header("X-Actor-Id", "holder-mh-src"))
+            get("/api/v1/accounts/{id}/movements", sourceId).with(TestActors.as("holder-mh-src")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items.length()").value(1))
         .andExpect(jsonPath("$.items[0].operationType").value("DEPOSIT"))
@@ -122,7 +124,7 @@ class MovementHistoryIntegrationTest {
     MvcResult source =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", sourceId)
-                    .header("X-Actor-Id", "holder-mh-src"))
+                    .with(TestActors.as("holder-mh-src")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].operationType").value("TRANSFER"))
             .andExpect(jsonPath("$.items[0].direction").value("DEBIT"))
@@ -133,7 +135,7 @@ class MovementHistoryIntegrationTest {
     MvcResult destination =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", destinationId)
-                    .header("X-Actor-Id", "holder-mh-dst"))
+                    .with(TestActors.as("holder-mh-dst")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(1))
             .andExpect(jsonPath("$.items[0].operationType").value("TRANSFER"))
@@ -148,13 +150,13 @@ class MovementHistoryIntegrationTest {
     MvcResult unknown =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", UUID.randomUUID())
-                    .header("X-Actor-Id", "holder-mh-src"))
+                    .with(TestActors.as("holder-mh-src")))
             .andExpect(status().isNotFound())
             .andReturn();
     MvcResult nonOwner =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", destinationId)
-                    .header("X-Actor-Id", "holder-mh-src"))
+                    .with(TestActors.as("holder-mh-src")))
             .andExpect(status().isNotFound())
             .andReturn();
 
@@ -191,7 +193,7 @@ class MovementHistoryIntegrationTest {
         request = request.param("cursor", cursor);
       }
       MvcResult page =
-          mvc.perform(request.header("X-Actor-Id", "holder-mh-src"))
+          mvc.perform(request.with(TestActors.as("holder-mh-src")))
               .andExpect(status().isOk())
               .andReturn();
       String body = page.getResponse().getContentAsString();
@@ -215,7 +217,7 @@ class MovementHistoryIntegrationTest {
     long balanceBefore = balanceOf(sourceId);
 
     mvc.perform(
-            get("/api/v1/accounts/{id}/movements", sourceId).header("X-Actor-Id", "holder-mh-src"))
+            get("/api/v1/accounts/{id}/movements", sourceId).with(TestActors.as("holder-mh-src")))
         .andExpect(status().isOk());
 
     entities.flush();

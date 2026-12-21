@@ -1,13 +1,11 @@
 package com.bancoelcapital.financialops.history.web;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,33 +14,34 @@ import com.bancoelcapital.financialops.history.MovementHistoryEntry;
 import com.bancoelcapital.financialops.history.MovementHistoryException;
 import com.bancoelcapital.financialops.history.MovementHistoryPage;
 import com.bancoelcapital.financialops.history.MovementHistoryService;
-import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
 
 /**
  * API boundary for the read-only account movement history (ADR-22). Versioned, keyset-paginated,
- * safe errors. The actor is read directly from {@code X-Actor-Id} as elsewhere today; the web layer
- * never sees a JPA entity. It maps the service page to generic descriptors and never echoes the
- * requested or any third-party account id.
+ * safe errors. The actor comes exclusively from the verified security context; the web layer never
+ * sees a JPA entity. It maps the service page to generic descriptors and never echoes the requested
+ * or any third-party account id.
  */
 @RestController
 @RequestMapping("/api/v1")
 public class MovementHistoryController {
 
   private final MovementHistoryService service;
+  private final AuthenticatedActorResolver actors;
 
-  public MovementHistoryController(MovementHistoryService service) {
+  public MovementHistoryController(
+      MovementHistoryService service, AuthenticatedActorResolver actors) {
     this.service = service;
+    this.actors = actors;
   }
 
   @GetMapping("/accounts/{accountId}/movements")
   public ResponseEntity<MovementHistoryResponse> movements(
       @PathVariable UUID accountId,
       @RequestParam(value = "limit", required = false) String limit,
-      @RequestParam(value = "cursor", required = false) String cursor,
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
+      @RequestParam(value = "cursor", required = false) String cursor) {
     MovementHistoryPage page =
-        service.history(
-            accountId, parseLimit(limit), cursor, new AuthenticatedActor(actorId, Set.of()));
+        service.history(accountId, parseLimit(limit), cursor, actors.resolveCurrent());
     return ResponseEntity.ok(toResponse(page));
   }
 

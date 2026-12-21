@@ -126,7 +126,7 @@ class ActuatorExposureTest {
 
     ResponseEntity<String> unreachable = get("/actuator/metrics", "actuator-correlated-404");
 
-    assertThat(unreachable.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(unreachable.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     assertThat(unreachable.getHeaders().getFirst(CorrelationIdFilter.CORRELATION_HEADER))
         .isEqualTo("actuator-correlated-404");
     assertThat(unreachable.getHeaders().getFirst(CorrelationIdFilter.REQUEST_ID_KEY)).isNull();
@@ -136,7 +136,9 @@ class ActuatorExposureTest {
   private void assertNotExposed(String path, String correlationId) {
     ResponseEntity<String> response = get(path, correlationId);
 
-    assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(response.getStatusCode())
+        .as(path)
+        .isIn(HttpStatus.NOT_FOUND, HttpStatus.UNAUTHORIZED);
     assertThat(response.getHeaders().getFirst(CorrelationIdFilter.CORRELATION_HEADER))
         .as(path)
         .isEqualTo(correlationId);

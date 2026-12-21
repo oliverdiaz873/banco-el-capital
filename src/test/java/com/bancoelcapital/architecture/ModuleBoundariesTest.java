@@ -858,6 +858,58 @@ class ModuleBoundariesTest {
   }
 
   @Test
+  void identityMustBeRecoveredOnlyViaValidatedSecurityContext() {
+    ArchRule noSecurityOutsideIdentity =
+        noClasses()
+            .that()
+            .resideOutsideOfPackage("..identity..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("org.springframework.security..");
+    noSecurityOutsideIdentity.check(classes);
+
+    ArchRule noActorHeader =
+        classes()
+            .that()
+            .resideInAPackage("com.bancoelcapital..")
+            .should(
+                new com.tngtech.archunit.lang.ArchCondition<
+                    com.tngtech.archunit.core.domain.JavaClass>("not bind the X-Actor-Id header") {
+                  @Override
+                  public void check(
+                      com.tngtech.archunit.core.domain.JavaClass item,
+                      com.tngtech.archunit.lang.ConditionEvents events) {
+                    item.getAllMethods()
+                        .forEach(
+                            method ->
+                                method.getParameters().stream()
+                                    .flatMap(parameter -> parameter.getAnnotations().stream())
+                                    .filter(
+                                        annotation ->
+                                            annotation
+                                                    .getType()
+                                                    .getName()
+                                                    .equals(
+                                                        "org.springframework.web.bind.annotation.RequestHeader")
+                                                && "X-Actor-Id"
+                                                    .equals(
+                                                        String.valueOf(
+                                                            annotation.get("value").get())))
+                                    .forEach(
+                                        annotation ->
+                                            events.add(
+                                                com.tngtech.archunit.lang.SimpleConditionEvent
+                                                    .violated(
+                                                        item,
+                                                        item.getName()
+                                                            + " binds the X-Actor-Id header in "
+                                                            + method.getName()))));
+                  }
+                });
+    noActorHeader.check(classes);
+  }
+
+  @Test
   void moduleSlicesAreFreeOfCycles() {
     ArchRule rule = slices().matching("com.bancoelcapital.(*)..").should().beFreeOfCycles();
     rule.check(classes);

@@ -12,22 +12,38 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountStatus;
 import com.bancoelcapital.accounts.internal.AccountTransitionService;
 import com.bancoelcapital.accounts.internal.AccountView;
 import com.bancoelcapital.accounts.internal.TransitionException;
 import com.bancoelcapital.accounts.internal.TransitionResult;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 @WebMvcTest(TransitionController.class)
+@Import(OidcSecurityConfiguration.class)
 class TransitionControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -44,7 +60,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/block")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.accountId").value(accountId.toString()))
         .andExpect(jsonPath("$.status").value("BLOCKED"))
@@ -60,7 +76,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/block")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.changed").value(false));
   }
@@ -84,19 +100,19 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/close")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "c")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isConflict());
     mvc.perform(
             post("/api/v1/accounts/" + accountId + "/close")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "r")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isUnprocessableEntity());
     mvc.perform(
             post("/api/v1/accounts/" + accountId + "/close")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "f")
-                .header("X-Actor-Id", "other"))
+                .with(TestActors.as("other")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.accountId").doesNotExist());
     mvc.perform(
@@ -108,7 +124,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/close")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "n")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isInternalServerError())
         .andExpect(
             jsonPath("$.error").value("uncertain outcome, retry with the same idempotency key"));
@@ -116,7 +132,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/close")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "t")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isInternalServerError())
         .andExpect(
             jsonPath("$.error")
@@ -129,14 +145,14 @@ class TransitionControllerTest {
     mvc.perform(
             post("/api/v1/accounts/" + accountId + "/block")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isBadRequest());
 
     mvc.perform(
             post("/api/v1/accounts/" + accountId + "/block")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "  ")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -146,7 +162,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/not-a-uuid/block")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -159,7 +175,7 @@ class TransitionControllerTest {
             post("/api/v1/accounts/" + accountId + "/block")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", "closed")
-                .header("X-Actor-Id", "emp-1"))
+                .with(TestActors.as("emp-1")))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.error").value("terminal state"))
         .andExpect(jsonPath("$.balanceMinorUnits").doesNotExist());
@@ -179,7 +195,7 @@ class TransitionControllerTest {
                     0L,
                     Instant.parse("2026-01-01T00:00:00Z"))));
 
-    mvc.perform(get("/api/v1/accounts/" + accountId).header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/accounts/" + accountId).with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accountId").value(accountId.toString()))
         .andExpect(jsonPath("$.status").value("BLOCKED"))
@@ -191,7 +207,7 @@ class TransitionControllerTest {
     when(service.findAccountView(eq(accountId), any(AuthenticatedActor.class)))
         .thenReturn(Optional.empty());
 
-    mvc.perform(get("/api/v1/accounts/" + accountId).header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/accounts/" + accountId).with(TestActors.as("holder-1")))
         .andExpect(status().isNotFound());
   }
 
@@ -200,7 +216,7 @@ class TransitionControllerTest {
     when(service.findAccountView(eq(accountId), any(AuthenticatedActor.class)))
         .thenThrow(new TransitionException(TransitionException.Kind.FORBIDDEN, "x"));
 
-    mvc.perform(get("/api/v1/accounts/" + accountId).header("X-Actor-Id", "holder-2"))
+    mvc.perform(get("/api/v1/accounts/" + accountId).with(TestActors.as("holder-2")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.accountId").doesNotExist())
         .andExpect(jsonPath("$.holderCustomerId").doesNotExist());

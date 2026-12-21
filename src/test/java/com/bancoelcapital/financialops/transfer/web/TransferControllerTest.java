@@ -11,22 +11,38 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.financialops.transfer.TransferOperationException;
 import com.bancoelcapital.financialops.transfer.TransferOperationOutcome;
 import com.bancoelcapital.financialops.transfer.TransferOutcome;
 import com.bancoelcapital.financialops.transfer.TransferResult;
 import com.bancoelcapital.financialops.transfer.TransferService;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 @WebMvcTest(TransferController.class)
+@Import(OidcSecurityConfiguration.class)
 class TransferControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -52,7 +68,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()))
         .andExpect(jsonPath("$.created").value(true));
@@ -69,7 +85,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.created").value(false));
   }
@@ -95,21 +111,21 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "c")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isConflict());
     mvc.perform(
             post("/api/v1/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "r")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isUnprocessableEntity());
     mvc.perform(
             post("/api/v1/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "f")
-                .header("X-Actor-Id", "other"))
+                .with(TestActors.as("other")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
     mvc.perform(
@@ -123,7 +139,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "n")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isInternalServerError())
         .andExpect(
             jsonPath("$.error").value("uncertain outcome, retry with the same idempotency key"));
@@ -132,7 +148,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "t")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isInternalServerError())
         .andExpect(
             jsonPath("$.error")
@@ -150,7 +166,7 @@ class TransferControllerTest {
                         + destinationId
                         + "\",\"amountMinorUnits\":-5,\"currency\":\"do\"}")
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
   }
 
@@ -160,7 +176,7 @@ class TransferControllerTest {
             post("/api/v1/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
 
     mvc.perform(
@@ -168,7 +184,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "  ")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
   }
 
@@ -184,7 +200,7 @@ class TransferControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "funds")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.error").value("insufficient funds"))
         .andExpect(jsonPath("$.balance").doesNotExist())
@@ -201,7 +217,7 @@ class TransferControllerTest {
     mvc.perform(
             get("/api/v1/transfer-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()))
         .andExpect(jsonPath("$.outcome").value("CONFIRMED"));
@@ -217,7 +233,7 @@ class TransferControllerTest {
     mvc.perform(
             get("/api/v1/transfer-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.outcome").value("REJECTED"));
   }
@@ -230,13 +246,13 @@ class TransferControllerTest {
     mvc.perform(
             get("/api/v1/transfer-operations/nope")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isNotFound());
   }
 
   @Test
   void queryMissingHashIsBadRequest() throws Exception {
-    mvc.perform(get("/api/v1/transfer-operations/k1").header("X-Actor-Id", "holder-source"))
+    mvc.perform(get("/api/v1/transfer-operations/k1").with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
   }
 
@@ -248,7 +264,7 @@ class TransferControllerTest {
     mvc.perform(
             get("/api/v1/transfer-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-dest"))
+                .with(TestActors.as("holder-dest")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
   }
