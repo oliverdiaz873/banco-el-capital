@@ -24,7 +24,7 @@ Limites por arquitectura y ArchUnit, no por build multi-modulo (ADR-14: extraer 
 - Requiere JDK 21+ para compilar con `release 21` (host actual puede ser 23 compilando a 21).
 
 ## Estado
-Implementacion local de las capacidades Account Creation, Customer / Identity Foundation, Deposito, Retiro, Transferencia directa, Beneficiarios, Transiciones de cuenta, Historial de movimientos y Transferencia por beneficiario. Las migraciones Flyway vigentes son V1-V13. El cierre tecnico de Fase 4.3, sus residuales y los comandos para retomar el proyecto estan en `docs/phase-4.3-closure.md`.
+Implementacion local de las capacidades Account Creation, Customer / Identity Foundation, Deposito, Retiro, Transferencia directa, Beneficiarios, Transiciones de cuenta, Historial de movimientos y Transferencia por beneficiario. Las migraciones Flyway vigentes son V1-V13. El cierre tecnico de Fase 4.3, sus residuales y los comandos para retomar el proyecto estan en `docs/phase-4.3-closure.md`. La Fase 4.3 quedo integrada en `main` (PR #16/#17) y validada por el gate PostgreSQL de CI con cero tests omitidos; los residuales R-2 ratificados y el inventario V12 declarado no aplicable constan en `docs/risk-register.md` y en la adenda de cierre de `docs/phase-4.3-closure.md`.
 
 El estado de aceptacion documental NO es uniforme: existen 22 ADRs en `docs/adr`, de los cuales 15 siguen en estado `Proposed`; los ADRs 12, 17, 18, 19, 20, 21 y 22 estan `Accepted`. La aceptacion de un ADR no implica por si sola que todas sus obligaciones de implementacion o validacion esten cerradas. No existe una aprobacion global del proyecto ni una Fase 5 aprobada.
 

@@ -132,3 +132,54 @@ Antes de commitear o desplegar:
 
 No se debe interpretar este documento como autorización para commit, push,
 merge, despliegue ni para modificar datos históricos.
+
+## 7. Adenda de cierre formal de Etapa 0
+
+Esta adenda supersede, solo en lo que respecta al estado de integración y
+validación, lo afirmado en la §4 ("CI: no ejecutado..."). La §4 se conserva
+intacta como registro histórico de la sesión local de cierre técnico.
+
+### Evidencia técnica verificada
+
+- PR #16 (`690669e`, "harden idempotency recovery authorization") mergeado a
+  `main` el 2026-10-21 con merge commit `7720446`; PR #17 (`7c2ceb9`, "close
+  phase 4.3 authorization and evidence") mergeado el 2026-10-22 con merge
+  commit `68f6494`. Ambos en la rama `fase-4.2-autorizacion-recuperacion`.
+- Runs CI sobre ambos commits en éxito (eventos push y pull_request): PR #16
+  runs 39680503731 y 39680554049; PR #17 runs 39857872972 y 39857975580. En
+  cada run, los jobs `build` y `postgres` terminaron en `success`; el job
+  `postgres` incluye el paso-guarda "Prove PostgreSQL tests really ran",
+  que exige tests > 0, 0 omitidos y 0 fallos sobre Testcontainers
+  `postgres:16-alpine`. Ello verifica en CI R-1 (aislamiento de esquemas de
+  `TransferPostgresMigrationTest`, incluida en la suite ejecutada) y el gate
+  PostgreSQL completo de V12/V13 sin omisiones.
+- Estado de los pasos de la §6: el paso 1 (diff revisado, V12+V13 en la misma
+  release) y el paso 2 (gate PostgreSQL real) quedaron cumplidos por los
+  merges y la CI anteriores. Los pasos 3, 4 y 5 se cierran por las decisiones
+  siguientes, no por nueva ejecución.
+
+### Decisiones del propietario (cierre formal de Etapa 0)
+
+1. **A-7 / inventario V12: NO APLICABLE (declarado por el propietario).**
+   Banco El Capital nunca ha tenido una base de datos con operaciones reales
+   ni datos históricos anteriores a V12; solo ha utilizado entornos de
+   desarrollo y pruebas. El SQL de inventario no se ejecutó y no se afirma
+   conteo alguno. El script se conserva solo por si alguna vez se designa una
+   base diagnóstica autorizada; el preflight fail-closed de V12 permanece
+   como protección.
+2. **Hueco todo-`NULL` (R-2):** se acepta temporalmente la limitación actual.
+   Su corrección deberá planificarse en una etapa posterior y completarse
+   obligatoriamente antes de cualquier despliegue productivo.
+3. **Estrategia de despliegue:** para la primera versión se utilizará una
+   ventana de mantenimiento que garantice una sola versión escritora activa.
+   No se permitirá la convivencia de escritores antiguos y nuevos durante la
+   transición V13.
+4. **Evidencia CI PostgreSQL:** se aceptan como evidencia válida los jobs
+   PostgreSQL exitosos de PR #16 y PR #17, con su guarda de cero pruebas
+   omitidas.
+5. **R-1:** se actualiza a verificado mediante CI (ver "Evidencia técnica").
+6. **No-backfill y `NOT VALID`:** se acepta conservar la política de
+   no-backfill (filas pre-V13 hash-only) y mantener la constraint `NOT VALID`
+   como estado final bajo el diseño actual. Este literal no autoriza, por sí
+   solo, merge, despliegue ni modificación de datos; registra decisiones del
+   propietario y hechos verificables de integración y CI.

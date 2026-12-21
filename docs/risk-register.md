@@ -2,16 +2,16 @@
 
 Este registro mantiene explícitos los riesgos que NO se cerraron en la Fase 4.3
 (D1-D7) y el resultado de la auditoría R-1 a R-10. El cierre técnico de Fase 4.3
-resuelve R-1, R-2, R-3 y R-4; R-5 a R-10 quedan aplazados y A-1 a A-8 conservan
-el estado de la tabla inferior. No crea aprobaciones, no cambia el estado de
+resuelve R-1, R-3 y R-4 y deja R-2 aceptado con residuales abiertos; R-5 a R-10 quedan aplazados y A-1 a A-8 conservan
+el estado de la tabla inferior. Al cierre formal de la Etapa 0, el propietario ratificó los residuales R-2, aceptó la evidencia CI del gate PostgreSQL y declaró A-7 no aplicable (ver adenda en `docs/phase-4.3-closure.md`). No crea aprobaciones, no cambia el estado de
 ningún ADR y no debe interpretarse como aceptación de una fase futura.
 
 ## Resultado del cierre técnico de Fase 4.3
 
 | ID | Riesgo / hallazgo | Estado final | Evidencia | Residual aceptado |
 |---|---|---|---|---|
-| R-1 | Contaminación entre esquemas PostgreSQL de prueba | Resuelto (verificación PG pendiente) | `TransferPostgresMigrationTest` crea esquemas aislados y los elimina en `@AfterEach`; las consultas de catálogo de `TransferPostgresSchemaTest` y `WithdrawalPostgresSchemaTest` filtran por `current_schema()`. | La limpieza se prueba cuando el gate PostgreSQL se ejecuta con Docker o base externa; en esta sesión local no había una base PostgreSQL de pruebas autorizada y configurada. |
-| R-2 | Evidencia persistida del destino directo | Resuelto con residual aceptado | V13 añade `destination_account_id` a `transfer_operation_idempotency`; el servicio lo persiste en `CONFIRMED` y `REJECTED` directos, lo deja `NULL` en beneficiario y lo compara en replay cuando existe. | Las filas directas pre-V13 no se backfillean: siguen en política hash-only. Un `direct` histórico sin destino no puede actualizarse sin inventar evidencia. El hueco preexistente de una fila nueva con todo `NULL` no se cierra con C, trigger ni marcador. |
+| R-1 | Contaminación entre esquemas PostgreSQL de prueba | Resuelto (verificado en CI) | `TransferPostgresMigrationTest` crea esquemas aislados y los elimina en `@AfterEach`; las consultas de catálogo de `TransferPostgresSchemaTest` y `WithdrawalPostgresSchemaTest` filtran por `current_schema()`. Jobs `postgres` de PR #16 (runs 39680503731/39680554049) y PR #17 (39857872972/39857975580) en éxito en CI, incluida la guarda de cero tests omitidos; la suite ejecutada incluye `TransferPostgresMigrationTest`. | Sin verificación pendiente: verificado en CI sobre `postgres:16-alpine` (Testcontainers). |
+| R-2 | Evidencia persistida del destino directo | Aceptado con residuales abiertos | V13 añade `destination_account_id` a `transfer_operation_idempotency`; el servicio lo persiste en `CONFIRMED` y `REJECTED` directos, lo deja `NULL` en beneficiario y lo compara en replay cuando existe. | Las filas directas pre-V13 no se backfillean: siguen en política hash-only. Un `direct` histórico sin destino no puede actualizarse sin inventar evidencia. El hueco preexistente de una fila nueva con todo `NULL` no se cierra con C, trigger ni marcador. Ratificado al cierre de Etapa 0: la política de no-backfill (filas pre-V13 hash-only) y la constraint `NOT VALID` quedan como estado final bajo el diseño actual; el hueco todo-`NULL` se acepta solo temporalmente y su corrección es obligatoria antes de cualquier despliegue productivo (a planificar en una etapa posterior). |
 | R-3 | Orden documentado de idempotencia y bloqueos | Resuelto documentalmente | `docs/transfer-design.md` y ADR-21 describen el lookup temprano no decisivo y el re-check decisivo después de ambos locks y de las dos piernas, antes de persistir operación/movimientos/idempotencia/auditoría. | El orden real no cambió; solo se corrigió la documentación para reflejarlo. |
 | R-4 | Semántica `REQUIRED` / `REQUIRES_NEW` | Resuelto documentalmente | `docs/transfer-design.md` distingue rechazos ordinarios dentro de `writeTx` de las rutas `REQUIRES_NEW`: rechazo tras segunda pierna, auditoría de conflicto y recarga del ganador. | Un llamador con transacción ambiente sigue determinando aislamiento y rollback final; no se promete más de lo documentado. |
 | R-5 a R-10 | Hallazgos no bloqueantes de la auditoría previa | Diferido | No bloquean el cierre técnico acordado; no se amplió el alcance ni se reabrieron sin autorización. | Deben reevaluarse al retomar el proyecto; el detalle permanece en el informe de auditoría previo. |
@@ -25,12 +25,11 @@ ningún ADR y no debe interpretarse como aceptación de una fase futura.
   filas históricas.
 - Una fila nueva con `path`, `source`, `beneficiary`, `destination`, `amount` y
   `currency` todos `NULL` todavía pasa la rama histórica de V11. V13 no cierra ese
-  hueco; queda registrado y requiere una decisión separada si se quiere cerrar.
+  hueco; aceptado solo temporalmente al cierre de Etapa 0 y requiere corrección en una etapa posterior, obligatoriamente antes de cualquier despliegue productivo.
 - Las filas de V11-Phase 3 son todas `NULL` pero no son históricas; no deben
   confundirse con el legado. V13 tampoco las clasifica.
 - Un escritor antiguo que inserte un `direct` sin destino fallará con la restricción
-  activa. El despliegue debe garantizar que no convive con escritores antiguos; el
-  repositorio no contiene topología de despliegue para afirmarlo.
+  activa. Decidido al cierre de Etapa 0: para la primera versión se utilizará una ventana de mantenimiento que garantice una sola versión escritora activa; no se permitirá la convivencia de escritores antiguos y nuevos durante la transición V13.
 
 | ID | Riesgo / decisión pendiente | Estado | Por qué queda fuera | Evidencia o condición para cerrarlo |
 |---|---|---|---|---|
@@ -40,7 +39,7 @@ ningún ADR y no debe interpretarse como aceptación de una fase futura.
 | A-4 | Protección de ramas y configuración remota | Abierto | No se alteró la configuración de GitHub ni la protección de `main`. | Verificación y aplicación fuera del repositorio; no se afirma que esté configurada. |
 | A-5 | Funcionalidades bancarias nuevas | Fuera de alcance | La autorización D1-D7 no incluye FX, comisiones, límites, sobregiro, reversos, rails externos ni otros productos. | Requiere aprobación de producto y diseño separados. |
 | A-6 | Fase 5 | No aprobada | No existe una decisión que cree o acepte una Fase 5. | Aprobación humana explícita con alcance y criterios propios. |
-| A-7 | Filas históricas que incumplen V12 | Consulta preparada; inventario real pendiente | V12 falla de forma cerrada si encuentra `CONFIRMED` con `operation_id` nulo. No repara, borra ni reescribe evidencia histórica. | Ejecutar `docs/sql/transfer-confirmed-without-operation-inventory.sql` (solo agregados, sin claves ni datos financieros) en una base autorizada. En el esquema limpio H2 el conteo es 0, pero eso no sustituye el inventario de datos reales. Cualquier reparación requiere autorización y evidencia propia. |
+| A-7 | Filas históricas que incumplen V12 | NO APLICABLE (declarado por el propietario) | V12 falla de forma cerrada si encuentra `CONFIRMED` con `operation_id` nulo. No repara, borra ni reescribe evidencia histórica. | El propietario declara que Banco El Capital nunca ha tenido una base de datos con operaciones reales ni datos históricos anteriores a V12 (solo entornos de desarrollo y pruebas). El SQL de inventario no se ejecutó y no se afirma conteo alguno. El script se conserva solo por si alguna vez se designa una base diagnóstica autorizada; el preflight fail-closed de V12 permanece como protección. Cualquier reparación requeriría autorización y evidencia propia. |
 | A-8 | Transacción ambiente del llamador | Limitación documentada | `REQUIRED` permite que el llamador determine el aislamiento efectivo y el rollback final; el servicio solo fija `READ_COMMITTED` cuando abre su propia transacción. | Pruebas de rollback del llamador y de aislamiento administrado; no se promete una garantía más fuerte de la documentada. |
 
 ## Límites de este registro
