@@ -1,5 +1,6 @@
 package com.bancoelcapital.identity;
 
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.security.core.Authentication;
@@ -18,7 +19,8 @@ import org.springframework.stereotype.Service;
  * decisions (403), while internal employee roles still apply. No header is ever consulted.
  */
 @Service
-public class SecurityContextAuthenticatedActorResolver implements AuthenticatedActorResolver {
+public class SecurityContextAuthenticatedActorResolver
+    implements AuthenticatedActorResolver, VerifiedIdentityResolver {
 
   static final String UNLINKED_SUBJECT_PREFIX = "ext:";
 
@@ -26,6 +28,20 @@ public class SecurityContextAuthenticatedActorResolver implements AuthenticatedA
 
   public SecurityContextAuthenticatedActorResolver(IdentityLinkResolver links) {
     this.links = links;
+  }
+
+  @Override
+  public Optional<VerifiedIdentity> resolveCurrentVerified() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {
+      return Optional.empty();
+    }
+    Jwt jwt = jwtAuthentication.getToken();
+    if (jwt.getSubject() == null || jwt.getSubject().isBlank()) {
+      return Optional.empty();
+    }
+    String issuer = jwt.getIssuer() == null ? "" : jwt.getIssuer().toString();
+    return Optional.of(new VerifiedIdentity(issuer, jwt.getSubject()));
   }
 
   @Override
