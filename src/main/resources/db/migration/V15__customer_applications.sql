@@ -38,7 +38,7 @@ CREATE INDEX idx_customer_application_identity
 CREATE TABLE customer_application_idempotency (
   idempotency_key VARCHAR(128) PRIMARY KEY,
   application_id UUID REFERENCES customer_applications(id),
-  request_hash CHAR(64) NOT NULL,
+  request_hash VARCHAR(64) NOT NULL,
   outcome VARCHAR(16) NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
