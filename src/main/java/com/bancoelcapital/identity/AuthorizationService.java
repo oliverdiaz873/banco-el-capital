@@ -20,4 +20,10 @@ public interface AuthorizationService {
   AuthorizationDecision decideViewAccount(AuthenticatedActor actor, String holderCustomerId);
 
   AuthorizationDecision decideManageBeneficiary(AuthenticatedActor actor, String ownerCustomerId);
+
+  /** Employee-only: verify a customer application (banking onboarding). */
+  AuthorizationDecision decideReviewApplication(AuthenticatedActor actor);
+
+  /** Employee-only: approve or reject a customer application (banking onboarding). */
+  AuthorizationDecision decideApproveApplication(AuthenticatedActor actor);
 }

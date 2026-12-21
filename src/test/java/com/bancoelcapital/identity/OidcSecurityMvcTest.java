@@ -75,17 +75,17 @@ class OidcSecurityMvcTest {
 
   @Test
   void unlinkedIdentityIs403OnBankingOperation() throws Exception {
+    entityManager.persist(new Customer("customer-001", "Holder", "seed"));
+    Account account = accounts.save(new Account(UUID.randomUUID(), "customer-001", "USD", "BASIC"));
     mvc.perform(
-            post("/api/v1/customers")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(createCustomerBody("customer-001"))
+            post("/api/v1/accounts/" + account.getId() + "/block")
                 .header("Idempotency-Key", "k-unlinked")
                 .with(TestActors.as("ext-unlinked")))
         .andExpect(status().isForbidden());
   }
 
   @Test
-  void linkedCustomerIgnoredForgedHeaderAndCreates() throws Exception {
+  void removedDirectCreationEndpointIs404EvenWithForgedHeader() throws Exception {
     links.save(new IdentityLink(ISSUER, "ext-sub-1", "customer-001"));
     mvc.perform(
             post("/api/v1/customers")
@@ -94,7 +94,7 @@ class OidcSecurityMvcTest {
                 .header("Idempotency-Key", "k-linked")
                 .header("X-Actor-Id", "someone-else")
                 .with(TestActors.as("ext-sub-1")))
-        .andExpect(status().isCreated());
+        .andExpect(status().isNotFound());
   }
 
   @Test

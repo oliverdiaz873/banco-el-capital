@@ -55,6 +55,26 @@ public class StubAuthorizationService implements AuthorizationService {
     return decide(actor, ownerCustomerId);
   }
 
+  @Override
+  public AuthorizationDecision decideReviewApplication(AuthenticatedActor actor) {
+    return decideEmployeeOnly(actor);
+  }
+
+  @Override
+  public AuthorizationDecision decideApproveApplication(AuthenticatedActor actor) {
+    return decideEmployeeOnly(actor);
+  }
+
+  private AuthorizationDecision decideEmployeeOnly(AuthenticatedActor actor) {
+    if (actor == null || actor.subject() == null || actor.subject().isBlank()) {
+      return AuthorizationDecision.deny("unauthenticated actor");
+    }
+    if (actor.hasRole("BANK_EMPLOYEE")) {
+      return AuthorizationDecision.allow();
+    }
+    return AuthorizationDecision.deny("actor is not an employee");
+  }
+
   private AuthorizationDecision decide(AuthenticatedActor actor, String holderCustomerId) {
     if (actor == null || actor.subject() == null || actor.subject().isBlank()) {
       return AuthorizationDecision.deny("unauthenticated actor");
