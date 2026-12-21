@@ -7,20 +7,36 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.customers.internal.CustomerCreationException;
 import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.customers.internal.CustomerResult;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 @WebMvcTest(CustomerController.class)
+@Import(OidcSecurityConfiguration.class)
 class CustomerControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -38,7 +54,7 @@ class CustomerControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "customer-001"))
+                .with(TestActors.as("customer-001")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.customerId").value("customer-001"));
   }
@@ -53,7 +69,7 @@ class CustomerControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "customer-001"))
+                .with(TestActors.as("customer-001")))
         .andExpect(status().isOk());
   }
 
@@ -74,21 +90,21 @@ class CustomerControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "c")
-                .header("X-Actor-Id", "customer-001"))
+                .with(TestActors.as("customer-001")))
         .andExpect(status().isConflict());
     mvc.perform(
             post("/api/v1/customers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "r")
-                .header("X-Actor-Id", "customer-001"))
+                .with(TestActors.as("customer-001")))
         .andExpect(status().isUnprocessableEntity());
     mvc.perform(
             post("/api/v1/customers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "f")
-                .header("X-Actor-Id", "other"))
+                .with(TestActors.as("other")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.customerId").doesNotExist());
     mvc.perform(
@@ -106,7 +122,7 @@ class CustomerControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"customerId\":\"bad id!\",\"displayName\":\"x\"}")
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "customer-001"))
+                .with(TestActors.as("customer-001")))
         .andExpect(status().isBadRequest());
   }
 }

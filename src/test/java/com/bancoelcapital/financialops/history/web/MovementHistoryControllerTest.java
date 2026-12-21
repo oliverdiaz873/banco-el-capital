@@ -18,14 +18,17 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.financialops.core.FinancialOperationType;
 import com.bancoelcapital.financialops.core.MovementDirection;
 import com.bancoelcapital.financialops.history.MovementHistoryEntry;
@@ -33,6 +36,8 @@ import com.bancoelcapital.financialops.history.MovementHistoryException;
 import com.bancoelcapital.financialops.history.MovementHistoryPage;
 import com.bancoelcapital.financialops.history.MovementHistoryService;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 /**
  * Web-slice mapping only (ADR-22), with the history service mocked. This proves HTTP shape, status
@@ -40,7 +45,18 @@ import com.bancoelcapital.identity.AuthenticatedActor;
  * enforced by {@code MovementHistoryIntegrationTest}.
  */
 @WebMvcTest(MovementHistoryController.class)
+@Import(OidcSecurityConfiguration.class)
 class MovementHistoryControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -54,7 +70,7 @@ class MovementHistoryControllerTest {
     when(service.history(eq(accountId), anyInt(), any(), any(AuthenticatedActor.class)))
         .thenReturn(new MovementHistoryPage(List.of(entry), "next-token"));
 
-    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].movementId").value(entry.movementId().toString()))
         .andExpect(jsonPath("$.items[0].operationId").value(entry.operationId().toString()))
@@ -83,7 +99,7 @@ class MovementHistoryControllerTest {
     when(service.history(eq(accountId), anyInt(), any(), any(AuthenticatedActor.class)))
         .thenReturn(new MovementHistoryPage(List.of(entry), null));
 
-    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].operationType").value("TRANSFER"))
         .andExpect(jsonPath("$.items[0].counterparty.type").value("TRANSFER"))
@@ -97,7 +113,7 @@ class MovementHistoryControllerTest {
     when(service.history(eq(accountId), anyInt(), any(), any(AuthenticatedActor.class)))
         .thenReturn(new MovementHistoryPage(List.of(), null));
 
-    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/accounts/{id}/movements", accountId).with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items").isArray())
         .andExpect(jsonPath("$.items").isEmpty())
@@ -109,17 +125,17 @@ class MovementHistoryControllerTest {
     mvc.perform(
             get("/api/v1/accounts/{id}/movements", accountId)
                 .param("limit", "0")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
     mvc.perform(
             get("/api/v1/accounts/{id}/movements", accountId)
                 .param("limit", "101")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
     mvc.perform(
             get("/api/v1/accounts/{id}/movements", accountId)
                 .param("limit", "abc")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
     verifyNoInteractions(service);
   }
@@ -134,7 +150,7 @@ class MovementHistoryControllerTest {
     mvc.perform(
             get("/api/v1/accounts/{id}/movements", accountId)
                 .param("cursor", "not-a-token")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -158,13 +174,13 @@ class MovementHistoryControllerTest {
     MvcResult unknown =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", UUID.randomUUID())
-                    .header("X-Actor-Id", "holder-1"))
+                    .with(TestActors.as("holder-1")))
             .andExpect(status().isNotFound())
             .andReturn();
     MvcResult stranger =
         mvc.perform(
                 get("/api/v1/accounts/{id}/movements", UUID.randomUUID())
-                    .header("X-Actor-Id", "holder-2"))
+                    .with(TestActors.as("holder-2")))
             .andExpect(status().isNotFound())
             .andReturn();
 

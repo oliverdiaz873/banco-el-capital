@@ -11,22 +11,38 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.financialops.deposit.DepositOperationException;
 import com.bancoelcapital.financialops.deposit.DepositOperationOutcome;
 import com.bancoelcapital.financialops.deposit.DepositOutcome;
 import com.bancoelcapital.financialops.deposit.DepositResult;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 @WebMvcTest(DepositController.class)
+@Import(OidcSecurityConfiguration.class)
 class DepositControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -47,7 +63,7 @@ class DepositControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()))
         .andExpect(jsonPath("$.created").value(true));
@@ -64,7 +80,7 @@ class DepositControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.created").value(false));
   }
@@ -88,21 +104,21 @@ class DepositControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "c")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isConflict());
     mvc.perform(
             post("/api/v1/deposits")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "r")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isUnprocessableEntity());
     mvc.perform(
             post("/api/v1/deposits")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "f")
-                .header("X-Actor-Id", "other"))
+                .with(TestActors.as("other")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
     mvc.perform(
@@ -116,7 +132,7 @@ class DepositControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "n")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isInternalServerError())
         .andExpect(
             jsonPath("$.error").value("uncertain outcome, retry with the same idempotency key"));
@@ -130,7 +146,7 @@ class DepositControllerTest {
                 .content(
                     "{\"accountId\":\"not-a-uuid\",\"amountMinorUnits\":-5,\"currency\":\"do\"}")
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -144,7 +160,7 @@ class DepositControllerTest {
     mvc.perform(
             get("/api/v1/deposit-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()))
         .andExpect(jsonPath("$.outcome").value("CONFIRMED"));
@@ -159,7 +175,7 @@ class DepositControllerTest {
     mvc.perform(
             get("/api/v1/deposit-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.outcome").value("REJECTED"));
   }
@@ -172,13 +188,13 @@ class DepositControllerTest {
     mvc.perform(
             get("/api/v1/deposit-operations/nope")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-1"))
+                .with(TestActors.as("holder-1")))
         .andExpect(status().isNotFound());
   }
 
   @Test
   void queryMissingHashIsBadRequest() throws Exception {
-    mvc.perform(get("/api/v1/deposit-operations/k1").header("X-Actor-Id", "holder-1"))
+    mvc.perform(get("/api/v1/deposit-operations/k1").with(TestActors.as("holder-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -190,7 +206,7 @@ class DepositControllerTest {
     mvc.perform(
             get("/api/v1/deposit-operations/k1")
                 .header("Idempotency-Key-Hash", "h")
-                .header("X-Actor-Id", "holder-2"))
+                .with(TestActors.as("holder-2")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
   }

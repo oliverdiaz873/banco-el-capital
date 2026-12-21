@@ -105,14 +105,14 @@ class ObservabilityConfigTest {
 
     ResponseEntity<String> response = get("/no-such-resource", "wire-error-path-1");
 
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     assertThat(response.getHeaders().getFirst(CorrelationIdFilter.CORRELATION_HEADER))
         .isEqualTo("wire-error-path-1");
     assertThat(appender.list).hasSize(1);
     assertThat(appender.list.get(0).getFormattedMessage())
         .contains("correlationId=wire-error-path-1")
         .contains("method=GET")
-        .contains("status=404");
+        .contains("status=401");
   }
 
   private ResponseEntity<String> get(String path, String correlationId) {

@@ -14,13 +14,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCreationOutcome;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryException;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryOutcome;
@@ -28,9 +31,22 @@ import com.bancoelcapital.beneficiaries.internal.BeneficiaryResult;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryView;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 @WebMvcTest(BeneficiaryController.class)
+@Import(OidcSecurityConfiguration.class)
 class BeneficiaryControllerTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -50,7 +66,7 @@ class BeneficiaryControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "owner-1"))
+                .with(TestActors.as("owner-1")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.beneficiaryId").value(beneficiaryId.toString()))
         .andExpect(jsonPath("$.created").value(true));
@@ -67,7 +83,7 @@ class BeneficiaryControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k1")
-                .header("X-Actor-Id", "owner-1"))
+                .with(TestActors.as("owner-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.created").value(false));
   }
@@ -78,7 +94,7 @@ class BeneficiaryControllerTest {
             post("/api/v1/beneficiaries")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
-                .header("X-Actor-Id", "owner-1"))
+                .with(TestActors.as("owner-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -109,7 +125,7 @@ class BeneficiaryControllerTest {
         .thenReturn(
             List.of(new BeneficiaryView(id, "Ahorros", destinationId, "DOP", Instant.now())));
 
-    mvc.perform(get("/api/v1/beneficiaries").header("X-Actor-Id", "owner-1"))
+    mvc.perform(get("/api/v1/beneficiaries").with(TestActors.as("owner-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].beneficiaryId").value(id.toString()))
         .andExpect(jsonPath("$[0].alias").value("Ahorros"))
@@ -121,7 +137,7 @@ class BeneficiaryControllerTest {
     UUID id = UUID.randomUUID();
     when(service.findForOwner(eq(id), any(AuthenticatedActor.class))).thenReturn(Optional.empty());
 
-    mvc.perform(get("/api/v1/beneficiaries/" + id).header("X-Actor-Id", "owner-1"))
+    mvc.perform(get("/api/v1/beneficiaries/" + id).with(TestActors.as("owner-1")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$").doesNotExist());
   }
@@ -133,9 +149,9 @@ class BeneficiaryControllerTest {
     when(service.remove(eq(gone), any(AuthenticatedActor.class))).thenReturn(true);
     when(service.remove(eq(missing), any(AuthenticatedActor.class))).thenReturn(false);
 
-    mvc.perform(delete("/api/v1/beneficiaries/" + gone).header("X-Actor-Id", "owner-1"))
+    mvc.perform(delete("/api/v1/beneficiaries/" + gone).with(TestActors.as("owner-1")))
         .andExpect(status().isNoContent());
-    mvc.perform(delete("/api/v1/beneficiaries/" + missing).header("X-Actor-Id", "owner-1"))
+    mvc.perform(delete("/api/v1/beneficiaries/" + missing).with(TestActors.as("owner-1")))
         .andExpect(status().isNotFound());
   }
 
@@ -150,16 +166,16 @@ class BeneficiaryControllerTest {
     mvc.perform(
             get("/api/v1/beneficiary-operations/k1")
                 .header("Idempotency-Key-Hash", "hash")
-                .header("X-Actor-Id", "owner-1"))
+                .with(TestActors.as("owner-1")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.beneficiaryId").value(id.toString()))
         .andExpect(jsonPath("$.outcome").value("CONFIRMED"));
     mvc.perform(
             get("/api/v1/beneficiary-operations/no")
                 .header("Idempotency-Key-Hash", "hash")
-                .header("X-Actor-Id", "owner-1"))
+                .with(TestActors.as("owner-1")))
         .andExpect(status().isNotFound());
-    mvc.perform(get("/api/v1/beneficiary-operations/k1").header("X-Actor-Id", "owner-1"))
+    mvc.perform(get("/api/v1/beneficiary-operations/k1").with(TestActors.as("owner-1")))
         .andExpect(status().isBadRequest());
   }
 
@@ -169,6 +185,6 @@ class BeneficiaryControllerTest {
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
         .header("Idempotency-Key", key)
-        .header("X-Actor-Id", "owner-1");
+        .with(TestActors.as("owner-1"));
   }
 }

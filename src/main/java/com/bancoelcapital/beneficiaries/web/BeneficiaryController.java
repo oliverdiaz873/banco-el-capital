@@ -1,7 +1,6 @@
 package com.bancoelcapital.beneficiaries.web;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -18,31 +17,32 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryView;
-import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
 
 import jakarta.validation.Valid;
 
 /**
  * API boundary for beneficiaries (ADR-10, ADR-20). Versioned, safe errors, idempotent creation plus
- * queryable outcome for timeout/disconnect recovery. The owner is server-resolved from the actor;
- * the request carries no owner identity. A missing Idempotency-Key is an input error (400), never a
- * technical operation failure. Missing rows and foreign rows share one 404.
+ * queryable outcome for timeout/disconnect recovery. The owner is server-resolved from the verified
+ * actor; the request carries no owner identity. A missing Idempotency-Key is an input error (400),
+ * never a technical operation failure. Missing rows and foreign rows share one 404.
  */
 @RestController
 @RequestMapping("/api/v1")
 public class BeneficiaryController {
 
   private final BeneficiaryService service;
+  private final AuthenticatedActorResolver actors;
 
-  public BeneficiaryController(BeneficiaryService service) {
+  public BeneficiaryController(BeneficiaryService service, AuthenticatedActorResolver actors) {
     this.service = service;
+    this.actors = actors;
   }
 
   @PostMapping("/beneficiaries")
   public ResponseEntity<BeneficiaryResponse> create(
       @Valid @RequestBody CreateBeneficiaryRequest body,
-      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
+      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
     if (idempotencyKey == null || idempotencyKey.isBlank()) {
       return ResponseEntity.badRequest().build();
     }
@@ -50,37 +50,32 @@ public class BeneficiaryController {
         service.create(
             new BeneficiaryCommand(body.destinationAccountId(), body.alias()),
             idempotencyKey,
-            new AuthenticatedActor(actorId, Set.of()));
+            actors.resolveCurrent());
     HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
     return ResponseEntity.status(status)
         .body(new BeneficiaryResponse(result.beneficiaryId(), result.created()));
   }
 
   @GetMapping("/beneficiaries")
-  public ResponseEntity<List<BeneficiaryDetailsResponse>> list(
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
+  public ResponseEntity<List<BeneficiaryDetailsResponse>> list() {
     List<BeneficiaryDetailsResponse> response =
-        service.listForOwner(new AuthenticatedActor(actorId, Set.of())).stream()
+        service.listForOwner(actors.resolveCurrent()).stream()
             .map(BeneficiaryController::detailsOf)
             .toList();
     return ResponseEntity.ok(response);
   }
 
   @GetMapping("/beneficiaries/{id}")
-  public ResponseEntity<BeneficiaryDetailsResponse> findById(
-      @PathVariable UUID id,
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
+  public ResponseEntity<BeneficiaryDetailsResponse> findById(@PathVariable UUID id) {
     return service
-        .findForOwner(id, new AuthenticatedActor(actorId, Set.of()))
+        .findForOwner(id, actors.resolveCurrent())
         .map(found -> ResponseEntity.ok(detailsOf(found)))
         .orElseGet(() -> ResponseEntity.notFound().build());
   }
 
   @DeleteMapping("/beneficiaries/{id}")
-  public ResponseEntity<Void> remove(
-      @PathVariable UUID id,
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
-    boolean removed = service.remove(id, new AuthenticatedActor(actorId, Set.of()));
+  public ResponseEntity<Void> remove(@PathVariable UUID id) {
+    boolean removed = service.remove(id, actors.resolveCurrent());
     if (!removed) {
       return ResponseEntity.notFound().build();
     }
@@ -90,13 +85,12 @@ public class BeneficiaryController {
   @GetMapping("/beneficiary-operations/{key}")
   public ResponseEntity<BeneficiaryOutcomeResponse> findByKey(
       @PathVariable String key,
-      @RequestHeader(value = "Idempotency-Key-Hash", required = false) String hash,
-      @RequestHeader(value = "X-Actor-Id", required = false) String actorId) {
+      @RequestHeader(value = "Idempotency-Key-Hash", required = false) String hash) {
     if (hash == null) {
       return ResponseEntity.badRequest().build();
     }
     return service
-        .findAuthorizedByKey(key, hash, new AuthenticatedActor(actorId, Set.of()))
+        .findAuthorizedByKey(key, hash, actors.resolveCurrent())
         .map(
             found ->
                 ResponseEntity.ok(

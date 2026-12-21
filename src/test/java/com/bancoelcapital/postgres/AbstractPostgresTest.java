@@ -32,6 +32,7 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 @ExtendWith(AbstractPostgresTest.PostgresGateCondition.class)
 @SpringBootTest
+@org.springframework.context.annotation.Import(com.bancoelcapital.OidcTestSupport.class)
 public abstract class AbstractPostgresTest {
 
   static final PostgreSQLContainer<?> POSTGRES =

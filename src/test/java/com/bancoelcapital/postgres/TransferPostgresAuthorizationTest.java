@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.customers.internal.CustomerCreationCommand;
@@ -193,27 +194,27 @@ class TransferPostgresAuthorizationTest extends AbstractPostgresTest {
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", key)
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()));
 
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", key)
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", destinationActor.subject()))
+                .with(TestActors.as(destinationActor.subject())))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
 
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", "tpa-missing-" + tag)
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isNotFound());
 
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", key)
                 .header("Idempotency-Key-Hash", "wrong-hash")
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isNotFound());
 
     mvc.perform(get("/api/v1/transfer-operations/{key}", key).header("Idempotency-Key-Hash", hash))
@@ -240,13 +241,13 @@ class TransferPostgresAuthorizationTest extends AbstractPostgresTest {
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", key)
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", sourceActor.subject()))
+                .with(TestActors.as(sourceActor.subject())))
         .andExpect(status().isNotFound());
 
     mvc.perform(
             get("/api/v1/transfer-operations/{key}", key)
                 .header("Idempotency-Key-Hash", hash)
-                .header("X-Actor-Id", destinationActor.subject()))
+                .with(TestActors.as(destinationActor.subject())))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.operationId").doesNotExist());
   }
@@ -264,7 +265,7 @@ class TransferPostgresAuthorizationTest extends AbstractPostgresTest {
                     + "\",\"amountMinorUnits\":4000,\"currency\":\"DOP\"}")
             .header("Idempotency-Key", key);
     if (actorHeader != null) {
-      request.header("X-Actor-Id", actorHeader);
+      request.with(TestActors.as(actorHeader));
     }
     return mvc.perform(request);
   }

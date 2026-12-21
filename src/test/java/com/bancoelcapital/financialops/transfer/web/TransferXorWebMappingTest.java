@@ -10,24 +10,40 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.financialops.transfer.TransferOperationException;
 import com.bancoelcapital.financialops.transfer.TransferResult;
 import com.bancoelcapital.financialops.transfer.TransferService;
 import com.bancoelcapital.identity.AuthenticatedActor;
+import com.bancoelcapital.identity.AuthenticatedActorResolver;
+import com.bancoelcapital.identity.OidcSecurityConfiguration;
 
 /**
  * P0: XOR destination contract at the HTTP level. Both-present and both-absent are 400 input errors
  * that never reach the service; single-mode requests pass through unchanged.
  */
 @WebMvcTest(TransferController.class)
+@Import(OidcSecurityConfiguration.class)
 class TransferXorWebMappingTest {
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  AuthenticatedActorResolver actors;
+
+  @BeforeEach
+  void stubActorResolver() {
+    org.mockito.Mockito.lenient()
+        .when(actors.resolveCurrent())
+        .thenReturn(new AuthenticatedActor("test-actor", java.util.Set.of()));
+  }
 
   @Autowired MockMvc mvc;
 
@@ -52,7 +68,7 @@ class TransferXorWebMappingTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k-both")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
 
     verify(service, never()).transfer(any(), any(), any(AuthenticatedActor.class));
@@ -69,7 +85,7 @@ class TransferXorWebMappingTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k-neither")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isBadRequest());
 
     verify(service, never()).transfer(any(), any(), any(AuthenticatedActor.class));
@@ -94,7 +110,7 @@ class TransferXorWebMappingTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k-ben")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.operationId").value(operationId.toString()))
         .andExpect(jsonPath("$.created").value(true));
@@ -120,7 +136,7 @@ class TransferXorWebMappingTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .header("Idempotency-Key", "k-invalid-ben")
-                .header("X-Actor-Id", "holder-source"))
+                .with(TestActors.as("holder-source")))
         .andExpect(status().isUnprocessableEntity())
         .andExpect(jsonPath("$.error").value("invalid beneficiary"))
         .andExpect(jsonPath("$.operationId").doesNotExist());

@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.customers.internal.CustomerCreationCommand;
@@ -39,6 +40,7 @@ import com.bancoelcapital.identity.AuthenticatedActor;
       "spring.jpa.hibernate.ddl-auto=create-drop"
     })
 @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(com.bancoelcapital.OidcTestSupport.class)
 @Transactional
 class TransferUnauthenticatedOrderingTest {
 
@@ -220,7 +222,7 @@ class TransferUnauthenticatedOrderingTest {
                     + "\",\"amountMinorUnits\":4000,\"currency\":\"DOP\"}")
             .header("Idempotency-Key", key);
     if (actorHeader != null) {
-      request.header("X-Actor-Id", actorHeader);
+      request.with(TestActors.as(actorHeader));
     }
     return mvc.perform(request);
   }
