@@ -30,6 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.api.AccountCreditCommand;
 import com.bancoelcapital.accounts.api.AccountCreditResult;
 import com.bancoelcapital.accounts.api.AccountCreditService;
@@ -44,8 +45,6 @@ import com.bancoelcapital.accounts.internal.AccountTransitionService;
 import com.bancoelcapital.accounts.internal.TransitionCommand;
 import com.bancoelcapital.audit.api.AuditEntry;
 import com.bancoelcapital.audit.api.AuditRecorder;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -73,8 +72,6 @@ class TransferExternalTransactionRecoveryTest {
   @Autowired TransferService transfers;
 
   @Autowired DepositService deposits;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -106,12 +103,8 @@ class TransferExternalTransactionRecoveryTest {
     tag = UUID.randomUUID().toString().substring(0, 8);
     sourceActor = new AuthenticatedActor("holder-text-src-" + tag, Set.of());
     destinationActor = new AuthenticatedActor("holder-text-dst-" + tag, Set.of());
-    customers.create(
-        new CustomerCreationCommand(sourceActor.subject(), null), "c-text-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationActor.subject(), null),
-        "d-text-" + tag,
-        destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceActor.subject(), "c-text-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationActor.subject(), "d-text-" + tag);
     sourceId =
         accounts
             .create(

@@ -15,10 +15,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.Movement;
 import com.bancoelcapital.financialops.core.MovementRepository;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
@@ -43,8 +42,6 @@ class WithdrawalAtomicityTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -56,7 +53,7 @@ class WithdrawalAtomicityTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-watom", null), "c-watom", actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-watom", "c-watom");
     var created =
         accounts.create(
             new AccountCreationCommand("holder-watom", "DOP", "BASIC"), "a-watom", actor);

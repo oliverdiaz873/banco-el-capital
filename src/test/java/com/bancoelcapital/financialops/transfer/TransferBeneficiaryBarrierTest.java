@@ -23,13 +23,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.api.BeneficiaryResolver;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -54,8 +53,6 @@ class TransferBeneficiaryBarrierTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired BeneficiaryService beneficiaries;
@@ -75,12 +72,8 @@ class TransferBeneficiaryBarrierTest {
     tag = UUID.randomUUID().toString().substring(0, 8);
     sourceActor = new AuthenticatedActor("holder-tbb-src-" + tag, Set.of());
     destinationActor = new AuthenticatedActor("holder-tbb-dst-" + tag, Set.of());
-    customers.create(
-        new CustomerCreationCommand(sourceActor.subject(), null), "c-tbb-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationActor.subject(), null),
-        "d-tbb-" + tag,
-        destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceActor.subject(), "c-tbb-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationActor.subject(), "d-tbb-" + tag);
     sourceId =
         accounts
             .create(

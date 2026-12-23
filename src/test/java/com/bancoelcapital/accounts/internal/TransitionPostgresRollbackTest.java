@@ -14,9 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.audit.api.AuditRecorder;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 import com.bancoelcapital.postgres.AbstractPostgresTest;
 
@@ -28,8 +27,6 @@ import com.bancoelcapital.postgres.AbstractPostgresTest;
 class TransitionPostgresRollbackTest extends AbstractPostgresTest {
 
   @Autowired AccountTransitionService transitions;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -47,7 +44,7 @@ class TransitionPostgresRollbackTest extends AbstractPostgresTest {
     String holder = "holder-pgrb-" + tag;
     employee = new AuthenticatedActor("emp-" + tag, Set.of("BANK_EMPLOYEE"));
     var holderActor = new AuthenticatedActor(holder, Set.of());
-    customers.create(new CustomerCreationCommand(holder, null), "c-" + tag, holderActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, holder, "c-" + tag);
     accountId =
         accounts
             .create(new AccountCreationCommand(holder, "DOP", "BASIC"), "a-" + tag, holderActor)

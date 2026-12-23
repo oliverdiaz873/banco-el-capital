@@ -3,12 +3,17 @@ package com.bancoelcapital.accounts.internal;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.data.domain.Persistable;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 /**
  * Idempotency record for account creation (ADR-06). Same logical intent plus same key MUST NOT
@@ -18,11 +23,21 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "account_creation_idempotency")
-public class AccountCreationIdempotency {
+public class AccountCreationIdempotency implements Persistable<String> {
 
   @Id
   @Column(name = "idempotency_key", length = 128)
   private String idempotencyKey;
+
+  /**
+   * Spring Data must call {@code persist}, never {@code merge}, for a newly constructed record. An
+   * assigned identifier alone makes the default entity information consider the entity non-new,
+   * which lets {@code save()} silently overwrite the winner's row when a concurrent same-key
+   * attempt merges after the winner commits, instead of violating the primary key and rolling back.
+   * The flag is true only for constructor-created instances and flips false after load/persist
+   * (same pattern as TransferOperationIdempotency).
+   */
+  @Transient private boolean isNew = true;
 
   @Column(name = "account_id")
   private UUID accountId;
@@ -54,6 +69,22 @@ public class AccountCreationIdempotency {
     this.outcome = outcome;
     this.holderCustomerId = holderCustomerId;
     this.createdAt = Instant.now();
+  }
+
+  @Override
+  public String getId() {
+    return idempotencyKey;
+  }
+
+  @Override
+  public boolean isNew() {
+    return isNew;
+  }
+
+  @PostLoad
+  @PostPersist
+  void markNotNew() {
+    this.isNew = false;
   }
 
   public String getIdempotencyKey() {

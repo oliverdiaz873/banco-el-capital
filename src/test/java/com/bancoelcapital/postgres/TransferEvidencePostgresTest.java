@@ -17,10 +17,9 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.FinancialOperation;
 import com.bancoelcapital.financialops.core.FinancialOperationStatus;
 import com.bancoelcapital.financialops.core.FinancialOperationType;
@@ -55,8 +54,6 @@ class TransferEvidencePostgresTest extends AbstractPostgresTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -75,9 +72,8 @@ class TransferEvidencePostgresTest extends AbstractPostgresTest {
     String destinationHolder = "holder-tev-dst-" + tag;
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tev-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-tev-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tev-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-tev-" + tag);
     sourceId =
         accounts
             .create(

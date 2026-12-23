@@ -14,10 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 
 /**
@@ -36,8 +35,6 @@ class DepositAuditTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -47,7 +44,7 @@ class DepositAuditTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-audit", null), "c-audit", actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-audit", "c-audit");
     var created =
         accounts.create(
             new AccountCreationCommand("holder-audit", "DOP", "BASIC"), "a-audit", actor);

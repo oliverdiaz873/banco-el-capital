@@ -13,10 +13,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.financialops.transfer.TransferCommand;
@@ -37,8 +36,6 @@ class TransferPostgresPersistenceTest extends AbstractPostgresTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -58,9 +55,8 @@ class TransferPostgresPersistenceTest extends AbstractPostgresTest {
     String destinationHolder = "holder-pgtp-dst-" + tag;
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tps-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "c-tpd-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tps-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "c-tpd-" + tag);
     sourceId =
         accounts
             .create(

@@ -16,12 +16,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.api.AccountCreditCommand;
 import com.bancoelcapital.accounts.api.AccountCreditService;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.Movement;
 import com.bancoelcapital.financialops.core.MovementRepository;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
@@ -41,8 +40,6 @@ class TransferPostgresRollbackTest extends AbstractPostgresTest {
   @Autowired TransferService transfers;
 
   @Autowired DepositService deposits;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -65,9 +62,8 @@ class TransferPostgresRollbackTest extends AbstractPostgresTest {
     String destinationHolder = "holder-pgrb-dst-" + tag;
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-" + tag);
     sourceId =
         accounts
             .create(
