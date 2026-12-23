@@ -19,10 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.FinancialOperationRepository;
 import com.bancoelcapital.financialops.core.MovementRepository;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -43,8 +42,6 @@ class DepositConcurrencyTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired FinancialOperationRepository operations;
@@ -58,7 +55,7 @@ class DepositConcurrencyTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-conc", null), "c-conc", actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-conc", "c-conc");
     var created =
         accounts.create(new AccountCreationCommand("holder-conc", "DOP", "BASIC"), "a-conc", actor);
     accountId = created.accountId();

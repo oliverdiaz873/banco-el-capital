@@ -12,10 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -38,8 +37,6 @@ class WithdrawalReconciliationTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -55,7 +52,7 @@ class WithdrawalReconciliationTest {
     tag = UUID.randomUUID().toString().substring(0, 8);
     String holder = "holder-wrecon-" + tag;
     actor = new AuthenticatedActor(holder, Set.of());
-    customers.create(new CustomerCreationCommand(holder, null), "c-wrecon-" + tag, actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, holder, "c-wrecon-" + tag);
     var created =
         accounts.create(
             new AccountCreationCommand(holder, "DOP", "BASIC"), "a-wrecon-" + tag, actor);

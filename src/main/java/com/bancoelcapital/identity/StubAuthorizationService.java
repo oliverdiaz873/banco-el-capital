@@ -14,7 +14,28 @@ public class StubAuthorizationService implements AuthorizationService {
   @Override
   public AuthorizationDecision decideCreateAccount(
       AuthenticatedActor actor, String holderCustomerId) {
-    return decide(actor, holderCustomerId);
+    // Dedicated account-opening policy; deliberately NOT the generic decide() shared with
+    // deposit/withdraw/transfer/transition, so opening rules can evolve independently:
+    // - assisted opening: BANK_EMPLOYEE (role from server-controlled persistence) for any holder;
+    //   holder eligibility is enforced by Accounts via IdentityGateway, not here.
+    // - self-service: a linked customer opening their OWN account (subject == holderCustomerId).
+    //   An externally authenticated but unlinked identity carries the ext:-prefixed subject and is
+    //   denied even if it quotes that prefixed form as the holder.
+    if (actor == null || actor.subject() == null || actor.subject().isBlank()) {
+      return AuthorizationDecision.deny("unauthenticated actor");
+    }
+    if (actor.hasRole("BANK_EMPLOYEE")) {
+      return AuthorizationDecision.allow();
+    }
+    if (actor
+        .subject()
+        .startsWith(SecurityContextAuthenticatedActorResolver.UNLINKED_SUBJECT_PREFIX)) {
+      return AuthorizationDecision.deny("actor is not a linked banking customer");
+    }
+    if (actor.subject().equals(holderCustomerId)) {
+      return AuthorizationDecision.allow();
+    }
+    return AuthorizationDecision.deny("actor not authorized to open account for holder");
   }
 
   @Override

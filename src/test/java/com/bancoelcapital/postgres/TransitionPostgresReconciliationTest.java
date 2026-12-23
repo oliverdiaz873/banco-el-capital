@@ -11,14 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.accounts.internal.AccountStatus;
 import com.bancoelcapital.accounts.internal.AccountTransition;
 import com.bancoelcapital.accounts.internal.AccountTransitionService;
 import com.bancoelcapital.accounts.internal.TransitionCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositOperationException;
 import com.bancoelcapital.financialops.deposit.DepositService;
@@ -45,8 +44,6 @@ class TransitionPostgresReconciliationTest extends AbstractPostgresTest {
 
   @Autowired TransferService money;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -65,9 +62,8 @@ class TransitionPostgresReconciliationTest extends AbstractPostgresTest {
     employee = new AuthenticatedActor("emp-" + tag, Set.of("BANK_EMPLOYEE"));
     holderActor = new AuthenticatedActor(sourceHolder, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-" + tag, holderActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-" + tag);
     sourceId =
         accounts
             .create(

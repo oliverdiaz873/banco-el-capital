@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.accounts.internal.AccountStatus;
@@ -19,8 +20,6 @@ import com.bancoelcapital.accounts.internal.AccountTransitionService;
 import com.bancoelcapital.accounts.internal.TransitionCommand;
 import com.bancoelcapital.accounts.internal.TransitionException;
 import com.bancoelcapital.accounts.internal.TransitionResult;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 
 /**
@@ -30,8 +29,6 @@ import com.bancoelcapital.identity.AuthenticatedActor;
 class TransitionPostgresIdempotencyTest extends AbstractPostgresTest {
 
   @Autowired AccountTransitionService transitions;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -47,7 +44,7 @@ class TransitionPostgresIdempotencyTest extends AbstractPostgresTest {
     String holder = "holder-pgti-" + tag;
     employee = new AuthenticatedActor("emp-" + tag, Set.of("BANK_EMPLOYEE"));
     var holderActor = new AuthenticatedActor(holder, Set.of());
-    customers.create(new CustomerCreationCommand(holder, null), "c-" + tag, holderActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, holder, "c-" + tag);
     accountId =
         accounts
             .create(new AccountCreationCommand(holder, "DOP", "BASIC"), "a-" + tag, holderActor)

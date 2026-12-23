@@ -10,4 +10,10 @@ public class StubIdentityGateway implements IdentityGateway {
   public boolean customerExists(String customerId) {
     return customerId != null && !customerId.isBlank();
   }
+
+  @Override
+  public boolean customerEligibleForAccountOpening(String customerId) {
+    // The stub cannot attest onboarding approval or an identity link; never eligible.
+    return false;
+  }
 }

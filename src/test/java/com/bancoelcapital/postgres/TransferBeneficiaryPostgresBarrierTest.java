@@ -26,13 +26,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.api.BeneficiaryResolver;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.financialops.transfer.TransferCommand;
@@ -53,8 +52,6 @@ class TransferBeneficiaryPostgresBarrierTest extends AbstractPostgresTest {
   @Autowired TransferService transfers;
 
   @Autowired DepositService deposits;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -77,12 +74,8 @@ class TransferBeneficiaryPostgresBarrierTest extends AbstractPostgresTest {
     tag = UUID.randomUUID().toString().substring(0, 8);
     sourceActor = new AuthenticatedActor("holder-tbp-src-" + tag, Set.of());
     destinationActor = new AuthenticatedActor("holder-tbp-dst-" + tag, Set.of());
-    customers.create(
-        new CustomerCreationCommand(sourceActor.subject(), null), "c-tbp-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationActor.subject(), null),
-        "d-tbp-" + tag,
-        destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceActor.subject(), "c-tbp-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationActor.subject(), "d-tbp-" + tag);
     sourceId =
         accounts
             .create(

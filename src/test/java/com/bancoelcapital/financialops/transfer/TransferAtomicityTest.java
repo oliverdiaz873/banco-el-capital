@@ -17,12 +17,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.api.AccountCreditCommand;
 import com.bancoelcapital.accounts.api.AccountCreditService;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.Movement;
 import com.bancoelcapital.financialops.core.MovementRepository;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
@@ -48,8 +47,6 @@ class TransferAtomicityTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -65,8 +62,8 @@ class TransferAtomicityTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-src", null), "c-src", sourceActor);
-    customers.create(new CustomerCreationCommand("holder-dst", null), "c-dst", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-src", "c-src");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-dst", "c-dst");
     sourceId =
         accounts
             .create(

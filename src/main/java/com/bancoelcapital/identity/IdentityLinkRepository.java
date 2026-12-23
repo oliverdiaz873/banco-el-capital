@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface IdentityLinkRepository extends JpaRepository<IdentityLink, UUID> {
   Optional<IdentityLink> findByIssuerAndSubject(String issuer, String subject);
+
+  boolean existsByCustomerId(String customerId);
 }

@@ -14,12 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -47,8 +46,6 @@ class TransferBeneficiaryPersistenceTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired BeneficiaryService beneficiaries;
@@ -66,9 +63,8 @@ class TransferBeneficiaryPersistenceTest {
   void setup() {
     sourceActor = new AuthenticatedActor("holder-tbp-src", Set.of());
     destinationActor = new AuthenticatedActor("holder-tbp-dst", Set.of());
-    customers.create(new CustomerCreationCommand("holder-tbp-src", null), "c-tbp", sourceActor);
-    customers.create(
-        new CustomerCreationCommand("holder-tbp-dst", null), "d-tbp", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-tbp-src", "c-tbp");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-tbp-dst", "d-tbp");
     sourceId =
         accounts
             .create(

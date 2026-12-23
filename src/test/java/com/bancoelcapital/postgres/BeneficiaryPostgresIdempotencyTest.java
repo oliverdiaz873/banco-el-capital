@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.accounts.internal.AccountTransition;
@@ -20,8 +21,6 @@ import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryException;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryResult;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 
 /**
@@ -32,8 +31,6 @@ import com.bancoelcapital.identity.AuthenticatedActor;
 class BeneficiaryPostgresIdempotencyTest extends AbstractPostgresTest {
 
   @Autowired BeneficiaryService beneficiaries;
-
-  @Autowired CustomerCreationService customers;
 
   @Autowired AccountCreationService accounts;
 
@@ -56,10 +53,9 @@ class BeneficiaryPostgresIdempotencyTest extends AbstractPostgresTest {
     ownerActor = new AuthenticatedActor(owner, Set.of());
     otherActor = new AuthenticatedActor(other, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(owner, null), "c-" + tag, ownerActor);
-    customers.create(new CustomerCreationCommand(other, null), "o-" + tag, otherActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, owner, "c-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, other, "o-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-" + tag);
     destinationId =
         accounts
             .create(

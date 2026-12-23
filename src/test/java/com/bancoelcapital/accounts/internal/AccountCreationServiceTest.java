@@ -3,6 +3,9 @@ package com.bancoelcapital.accounts.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,6 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 
 import com.bancoelcapital.audit.api.AuditRecorder;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -31,6 +37,7 @@ class AccountCreationServiceTest {
   @Mock AuthorizationService authorization;
   @Mock IdentityGateway identity;
   @Mock AuditRecorder audit;
+  @Mock PlatformTransactionManager transactionManager;
 
   AccountCreationService service;
 
@@ -39,15 +46,25 @@ class AccountCreationServiceTest {
 
   @BeforeEach
   void setup() {
-    service = new AccountCreationService(accounts, idempotency, authorization, identity, audit);
+    // Lenient: replay/authorization short-circuits never reach a transaction.
+    lenient()
+        .when(transactionManager.getTransaction(any()))
+        .thenReturn(mock(TransactionStatus.class));
+    service =
+        new AccountCreationService(
+            accounts, idempotency, authorization, identity, audit, transactionManager);
+  }
+
+  private void eligibleHolder() {
+    when(authorization.decideCreateAccount(actor, "holder-1"))
+        .thenReturn(AuthorizationDecision.allow());
+    when(identity.customerEligibleForAccountOpening("holder-1")).thenReturn(true);
   }
 
   @Test
   void createsAccountWhenAuthorizedAndValid() {
-    when(authorization.decideCreateAccount(actor, "holder-1"))
-        .thenReturn(AuthorizationDecision.allow());
+    eligibleHolder();
     when(idempotency.findById("k1")).thenReturn(Optional.empty());
-    when(identity.customerExists("holder-1")).thenReturn(true);
 
     AccountResult result = service.create(command, "k1", actor);
 
@@ -96,10 +113,8 @@ class AccountCreationServiceTest {
   @Test
   void rejectsInvalidCurrencyWithoutEffect() {
     var bad = new AccountCreationCommand("holder-1", "do", "BASIC");
-    when(authorization.decideCreateAccount(actor, "holder-1"))
-        .thenReturn(AuthorizationDecision.allow());
+    eligibleHolder();
     when(idempotency.findById("k1")).thenReturn(Optional.empty());
-    when(identity.customerExists("holder-1")).thenReturn(true);
 
     assertThatThrownBy(() -> service.create(bad, "k1", actor))
         .isInstanceOf(AccountCreationException.class)
@@ -179,6 +194,74 @@ class AccountCreationServiceTest {
             e ->
                 ((AccountCreationException) e).getKind()
                     == AccountCreationException.Kind.UNAUTHENTICATED);
+  }
+
+  @Test
+  void rejectsHolderNotEligibleForAccountOpening() {
+    when(authorization.decideCreateAccount(actor, "holder-1"))
+        .thenReturn(AuthorizationDecision.allow());
+    when(idempotency.findById("k1")).thenReturn(Optional.empty());
+    when(identity.customerEligibleForAccountOpening("holder-1")).thenReturn(false);
+
+    assertThatThrownBy(() -> service.create(command, "k1", actor))
+        .isInstanceOf(AccountCreationException.class)
+        .matches(
+            e ->
+                ((AccountCreationException) e).getKind() == AccountCreationException.Kind.REJECTED);
+    verify(accounts, never()).save(any());
+    // The rejection is returned as an outcome so its idempotency record commits (see attempt()).
+    org.mockito.Mockito.verify(idempotency)
+        .save(
+            org.mockito.ArgumentMatchers.argThat(
+                saved -> saved.getOutcome() == CreationOutcome.REJECTED));
+  }
+
+  @Test
+  void rejectsUnsupportedProduct() {
+    var bad = new AccountCreationCommand("holder-1", "DOP", "PREMIUM");
+    eligibleHolder();
+    when(idempotency.findById("k1")).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.create(bad, "k1", actor))
+        .isInstanceOf(AccountCreationException.class)
+        .matches(
+            e ->
+                ((AccountCreationException) e).getKind() == AccountCreationException.Kind.REJECTED);
+    verify(accounts, never()).save(any());
+  }
+
+  @Test
+  void concurrentSameKeyRaceReplaysWinnerAfterRollback() {
+    UUID winnerId = UUID.randomUUID();
+    String hash = AccountCreationService.requestHash(command);
+    eligibleHolder();
+    var winner =
+        new AccountCreationIdempotency("k1", winnerId, hash, CreationOutcome.CONFIRMED, "holder-1");
+    // Pre-checks see nothing; the flush inside the write transaction loses the race; the recovery
+    // read then returns the committed winner.
+    when(idempotency.findById("k1")).thenReturn(Optional.empty(), Optional.of(winner));
+    doThrow(new DataIntegrityViolationException("duplicate key")).when(accounts).flush();
+
+    AccountResult result = service.create(command, "k1", actor);
+
+    assertThat(result.created()).isFalse();
+    assertThat(result.accountId()).isEqualTo(winnerId);
+  }
+
+  @Test
+  void concurrentSameKeyRaceWithDifferentPayloadConflicts() {
+    eligibleHolder();
+    var winner =
+        new AccountCreationIdempotency(
+            "k1", UUID.randomUUID(), "other-hash", CreationOutcome.CONFIRMED, "holder-1");
+    when(idempotency.findById("k1")).thenReturn(Optional.empty(), Optional.of(winner));
+    doThrow(new DataIntegrityViolationException("duplicate key")).when(accounts).flush();
+
+    assertThatThrownBy(() -> service.create(command, "k1", actor))
+        .isInstanceOf(AccountCreationException.class)
+        .matches(
+            e ->
+                ((AccountCreationException) e).getKind() == AccountCreationException.Kind.CONFLICT);
   }
 
   @Test

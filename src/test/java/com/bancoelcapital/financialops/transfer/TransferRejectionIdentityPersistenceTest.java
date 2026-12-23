@@ -14,10 +14,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -46,8 +45,6 @@ class TransferRejectionIdentityPersistenceTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -64,9 +61,8 @@ class TransferRejectionIdentityPersistenceTest {
     String destinationHolder = "holder-tri-dst";
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tri", sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-tri", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tri");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-tri");
     sourceId =
         accounts
             .create(new AccountCreationCommand(sourceHolder, "DOP", "BASIC"), "a-tri", sourceActor)

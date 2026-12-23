@@ -17,10 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.financialops.transfer.TransferCommand;
@@ -42,8 +41,6 @@ class TransferPostgresConcurrencyTest extends AbstractPostgresTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -61,9 +58,8 @@ class TransferPostgresConcurrencyTest extends AbstractPostgresTest {
     String destinationHolder = "holder-pgtc-dst-" + tag;
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tts-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "c-ttd-" + tag, destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tts-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "c-ttd-" + tag);
     sourceId =
         accounts
             .create(

@@ -18,11 +18,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -41,8 +40,6 @@ class TransferPostgresAuthorizationTest extends AbstractPostgresTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -59,12 +56,8 @@ class TransferPostgresAuthorizationTest extends AbstractPostgresTest {
     sourceActor = new AuthenticatedActor("holder-tpa-src-" + tag, Set.of());
     destinationActor = new AuthenticatedActor("holder-tpa-dst-" + tag, Set.of());
 
-    customers.create(
-        new CustomerCreationCommand(sourceActor.subject(), null), "c-tpa-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationActor.subject(), null),
-        "d-tpa-" + tag,
-        destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceActor.subject(), "c-tpa-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationActor.subject(), "d-tpa-" + tag);
 
     sourceId =
         accounts

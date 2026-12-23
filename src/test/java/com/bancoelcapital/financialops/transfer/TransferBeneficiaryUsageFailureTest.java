@@ -15,12 +15,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -43,8 +42,6 @@ class TransferBeneficiaryUsageFailureTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired BeneficiaryService beneficiaries;
@@ -63,9 +60,8 @@ class TransferBeneficiaryUsageFailureTest {
     String destinationHolder = "holder-tuf-dst";
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tuf", sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-tuf", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tuf");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-tuf");
     sourceId =
         accounts
             .create(new AccountCreationCommand(sourceHolder, "DOP", "BASIC"), "a-tuf", sourceActor)

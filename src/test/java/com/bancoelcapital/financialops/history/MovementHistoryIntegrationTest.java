@@ -28,11 +28,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.financialops.transfer.TransferCommand;
@@ -65,8 +64,6 @@ class MovementHistoryIntegrationTest {
 
   @Autowired MockMvc mvc;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired DepositService deposits;
@@ -85,8 +82,8 @@ class MovementHistoryIntegrationTest {
   void setup() {
     sourceActor = new AuthenticatedActor("holder-mh-src", Set.of());
     var destinationActor = new AuthenticatedActor("holder-mh-dst", Set.of());
-    customers.create(new CustomerCreationCommand("holder-mh-src", null), "c-mh", sourceActor);
-    customers.create(new CustomerCreationCommand("holder-mh-dst", null), "d-mh", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-mh-src", "c-mh");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-mh-dst", "d-mh");
     sourceId =
         accounts
             .create(

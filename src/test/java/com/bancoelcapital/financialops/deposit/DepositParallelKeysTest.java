@@ -19,10 +19,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 
 /**
@@ -45,8 +44,6 @@ class DepositParallelKeysTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -56,7 +53,7 @@ class DepositParallelKeysTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-par", null), "c-par", actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-par", "c-par");
     var created =
         accounts.create(new AccountCreationCommand("holder-par", "DOP", "BASIC"), "a-par", actor);
     accountId = created.accountId();

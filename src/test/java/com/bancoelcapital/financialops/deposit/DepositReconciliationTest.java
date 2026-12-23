@@ -11,10 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.identity.AuthenticatedActor;
 
 /**
@@ -33,8 +32,6 @@ class DepositReconciliationTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -44,7 +41,7 @@ class DepositReconciliationTest {
 
   @BeforeEach
   void setup() {
-    customers.create(new CustomerCreationCommand("holder-recon", null), "c-recon", actor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-recon", "c-recon");
     var created =
         accounts.create(
             new AccountCreationCommand("holder-recon", "DOP", "BASIC"), "a-recon", actor);

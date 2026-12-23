@@ -23,13 +23,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.api.AccountDebitCommand;
 import com.bancoelcapital.accounts.api.AccountDebitService;
 import com.bancoelcapital.accounts.api.AccountLookupService;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -53,8 +52,6 @@ class TransferEarlyRejectionRaceTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -74,12 +71,8 @@ class TransferEarlyRejectionRaceTest {
     tag = UUID.randomUUID().toString().substring(0, 8);
     sourceActor = new AuthenticatedActor("holder-terr-src-" + tag, Set.of());
     destinationActor = new AuthenticatedActor("holder-terr-dst-" + tag, Set.of());
-    customers.create(
-        new CustomerCreationCommand(sourceActor.subject(), null), "c-terr-" + tag, sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationActor.subject(), null),
-        "d-terr-" + tag,
-        destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceActor.subject(), "c-terr-" + tag);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationActor.subject(), "d-terr-" + tag);
     sourceId =
         accounts
             .create(

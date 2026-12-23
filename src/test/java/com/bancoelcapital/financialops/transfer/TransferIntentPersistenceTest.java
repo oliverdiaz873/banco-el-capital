@@ -14,10 +14,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.deposit.DepositCommand;
 import com.bancoelcapital.financialops.deposit.DepositService;
 import com.bancoelcapital.identity.AuthenticatedActor;
@@ -45,8 +44,6 @@ class TransferIntentPersistenceTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired JdbcTemplate jdbc;
@@ -63,9 +60,8 @@ class TransferIntentPersistenceTest {
     String destinationHolder = "holder-tiw-dst";
     sourceActor = new AuthenticatedActor(sourceHolder, Set.of());
     var destinationActor = new AuthenticatedActor(destinationHolder, Set.of());
-    customers.create(new CustomerCreationCommand(sourceHolder, null), "c-tiw", sourceActor);
-    customers.create(
-        new CustomerCreationCommand(destinationHolder, null), "d-tiw", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, sourceHolder, "c-tiw");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, destinationHolder, "d-tiw");
     sourceId =
         accounts
             .create(new AccountCreationCommand(sourceHolder, "DOP", "BASIC"), "a-tiw", sourceActor)

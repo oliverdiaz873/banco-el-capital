@@ -23,13 +23,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bancoelcapital.EligibleCustomerSeeder;
 import com.bancoelcapital.TestActors;
 import com.bancoelcapital.accounts.internal.AccountCreationCommand;
 import com.bancoelcapital.accounts.internal.AccountCreationService;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryCommand;
 import com.bancoelcapital.beneficiaries.internal.BeneficiaryService;
-import com.bancoelcapital.customers.internal.CustomerCreationCommand;
-import com.bancoelcapital.customers.internal.CustomerCreationService;
 import com.bancoelcapital.financialops.core.FinancialOperation;
 import com.bancoelcapital.financialops.core.FinancialOperationStatus;
 import com.bancoelcapital.financialops.core.FinancialOperationType;
@@ -67,8 +66,6 @@ class TransferReplayAuthorizationTest {
 
   @Autowired DepositService deposits;
 
-  @Autowired CustomerCreationService customers;
-
   @Autowired AccountCreationService accounts;
 
   @Autowired BeneficiaryService beneficiaries;
@@ -93,9 +90,8 @@ class TransferReplayAuthorizationTest {
     sourceActor = new AuthenticatedActor("holder-tra-src", Set.of());
     var destinationActor = new AuthenticatedActor("holder-tra-dst", Set.of());
     otherActor = new AuthenticatedActor("holder-tra-other", Set.of());
-    customers.create(new CustomerCreationCommand("holder-tra-src", null), "c-tra", sourceActor);
-    customers.create(
-        new CustomerCreationCommand("holder-tra-dst", null), "d-tra", destinationActor);
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-tra-src", "c-tra");
+    EligibleCustomerSeeder.seedEligibleCustomer(jdbc, "holder-tra-dst", "d-tra");
     sourceId =
         accounts
             .create(

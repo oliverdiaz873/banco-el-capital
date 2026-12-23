@@ -18,6 +18,8 @@ public interface CustomerApplicationRepository extends JpaRepository<CustomerApp
   Optional<CustomerApplication> findFirstByIssuerAndSubjectAndStateNotOrderByRequestedAtDesc(
       String issuer, String subject, CustomerApplicationState state);
 
+  boolean existsByCustomerIdAndState(String customerId, CustomerApplicationState state);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select a from CustomerApplication a where a.id = :id")
   Optional<CustomerApplication> findByIdForUpdate(UUID id);
