@@ -105,6 +105,13 @@ public class OnboardingService {
         applications.findFirstByIssuerAndSubjectAndStateNotOrderByRequestedAtDesc(
             applicant.issuer(), applicant.subject(), CustomerApplicationState.REJECTED);
     if (active.isPresent()) {
+      // The winner may have committed between the idempotency read above and this one (separate
+      // READ COMMITTED snapshots); a visible active application implies its transaction committed,
+      // so its idempotency row is visible to a fresh read now.
+      var committedWinner = idempotency.findById(idempotencyKey);
+      if (committedWinner.isPresent()) {
+        return replay(committedWinner.get(), hash);
+      }
       throw new CustomerApplicationException(
           CustomerApplicationException.Kind.CONFLICT, "an active application already exists");
     }
@@ -136,6 +143,14 @@ public class OnboardingService {
         applications.findFirstByIssuerAndSubjectAndStateNotOrderByRequestedAtDesc(
             applicant.issuer(), applicant.subject(), CustomerApplicationState.REJECTED);
     if (active.isPresent()) {
+      // Same snapshot gap as in recoverSubmit: the winner may have committed after this
+      // submission's idempotency pre-check, so re-read the key before declaring a conflict. A
+      // visible active application implies its transaction committed, hence its idempotency row
+      // is visible now; an active application owned by a different key still yields CONFLICT.
+      var committedWinner = idempotency.findById(idempotencyKey);
+      if (committedWinner.isPresent()) {
+        return replay(committedWinner.get(), hash);
+      }
       throw new CustomerApplicationException(
           CustomerApplicationException.Kind.CONFLICT, "an active application already exists");
     }
@@ -145,6 +160,10 @@ public class OnboardingService {
     idempotency.save(
         new CustomerApplicationIdempotency(
             idempotencyKey, application.getId(), hash, CustomerCreationOutcome.CONFIRMED));
+    // Flush surfaces a same-key primary-key violation inside this transaction (a concurrent
+    // other-identity submission may have inserted the key first), so the catch in submit() can
+    // translate it through the REQUIRES_NEW recovery instead of failing at commit time.
+    idempotency.flush();
     audit.record(
         new AuditEntry(
             applicant.subject(),
